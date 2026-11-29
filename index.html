@@ -96,9 +96,6 @@ nav a[hidden]{display:none!important}   /* z. B. „Illustration“, solange es 
 .acc .cnt{display:none}
 .alle-btn{all:unset;display:none;grid-column:1/-1;justify-self:center;margin:6px 0 0;padding:12px 20px;border:1px solid var(--line);cursor:pointer;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--goldtext)}
 .alle-btn:hover,.alle-btn:focus-visible{border-color:var(--goldtext)}
-.fields{grid-column:1/-1;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:24px;width:100%;max-width:820px;margin:0 auto 12px}
-.field{display:flex;align-items:center;justify-content:center;min-height:170px;padding:24px;border:1px solid var(--line);color:var(--ink);text-decoration:none;text-transform:uppercase;font-size:clamp(15px,1.6vw,19px);font-weight:300;letter-spacing:.2em;text-align:center;transition:border-color .3s,color .3s}
-.field:hover,.field:focus-visible{border-color:var(--goldtext);color:var(--goldtext)}
 /* Rubriken und Reihen als Bildkacheln: Titelbild, darunter Name und Anzahl – wie Räume in einer Galerie */
 .covers{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),360px));justify-content:center;gap:clamp(40px,6vh,72px) clamp(28px,4vw,64px);width:100%;margin:0 auto clamp(24px,4vh,48px)}
 .cover{display:block;width:300px;max-width:100%;color:var(--ink);text-decoration:none;text-align:center}
@@ -276,7 +273,6 @@ dialog::backdrop{background:var(--page)}
  /* Rubriken am Handy: immer offen, die ersten 4 Werke als Vorschau, der Rest hinter „Alle ansehen (n)“ */
  .grp:not(.alle) .tile.extra{display:none}
  .alle-btn{display:block}
- .field{min-height:110px}
  .lb-in{flex-direction:column;gap:12px;padding:52px 8px 16px}.lb-n{top:auto;bottom:70px;transform:none}
  .lb-pic{max-width:100%}#lbImg{max-height:calc(100vh - 250px)}
  .lb-info{width:auto;max-width:60ch;text-align:center;gap:4px}#lbCap{font-size:15px}#lbDesc{font-size:13.5px;margin-top:2px}
