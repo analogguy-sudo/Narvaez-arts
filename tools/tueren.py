@@ -126,6 +126,11 @@ def seite(vorlage, pfad, sprache, titel, beschreibung, ziel, fassungen, bild=Non
     url = url_von(pfad)
     s = vorlage
     s = setze(s, r'<html lang="[^"]*">', f'<html lang="{sprache}">')
+    # Menü-Links schon im HTML auf die Adressen dieser Sprache (die Vorlage enthält die deutschen, z. B. /kunst)
+    vorsatz = "" if sprache == "de" else "/" + sprache
+    ziele = {ziel_h: vorsatz + "/" + texte[sprache][0] for ziel_h, texte in BEREICHE.values()}
+    ziele["home"] = vorsatz + "/"
+    s = re.sub(r'href="[^"]*" data-h="([^"]+)"', lambda m: f'href="{ziele.get(m.group(1), m.group(0)[6:].split(chr(34))[0])}" data-h="{m.group(1)}"', s)
     s = setze(s, r"<title>[^<]*</title>", f"<title>{a(titel)}</title>")
     s = setze(s, r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{a(beschreibung)}">')
     s = setze(s, r'<link rel="canonical" href="[^"]*">', f'<link rel="canonical" href="{url}">')

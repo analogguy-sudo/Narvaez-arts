@@ -358,17 +358,17 @@ html[data-var="c"] #gCartoon{grid-template-columns:repeat(auto-fill,minmax(min(2
 <body>
 <div class="wrap">
   <aside>
-    <a class="brand" href="#home"><svg class="logo" viewBox="30 20 640 590" role="img" aria-label="Monogramm EN" xmlns="http://www.w3.org/2000/svg"><g fill="#c1a377"><path d="M477.4 114.6A244 244 0 1 0 477.4 509.4" fill="none" stroke="#c1a377" stroke-width="75"/><rect x="122" y="280" width="123" height="65"/><rect x="277" y="135" width="58" height="355"/><rect x="583" y="35" width="62" height="555"/><polygon points="335,135 347,135 583,470 583,590 572,590 335,252"/></g></svg>
+    <a class="brand" href="/es/" data-h="home"><svg class="logo" viewBox="30 20 640 590" role="img" aria-label="Monogramm EN" xmlns="http://www.w3.org/2000/svg"><g fill="#c1a377"><path d="M477.4 114.6A244 244 0 1 0 477.4 509.4" fill="none" stroke="#c1a377" stroke-width="75"/><rect x="122" y="280" width="123" height="65"/><rect x="277" y="135" width="58" height="355"/><rect x="583" y="35" width="62" height="555"/><polygon points="335,135 347,135 583,470 583,590 572,590 335,252"/></g></svg>
     <p class="name">Eva Narváez<span data-t="sub"></span></p></a>
     <div class="rule"></div>
     <nav aria-label="Menu">
-      <a href="#home" data-v="home" class="nur-alt"><span class="lang" data-t="nHome"></span><span class="kurz" data-t="tHome"></span></a>
-      <a href="#kunst" data-v="kunst"><span class="lang" data-t="nKunst"></span><span class="kurz" data-t="tKunst"></span></a>
+      <a href="/es/" data-h="home" data-v="home" class="nur-alt"><span class="lang" data-t="nHome"></span><span class="kurz" data-t="tHome"></span></a>
+      <a href="/es/bellas-artes" data-h="kunst" data-v="kunst"><span class="lang" data-t="nKunst"></span><span class="kurz" data-t="tKunst"></span></a>
       <a href="#cartoon" data-v="cartoon" class="nur-alt"><span class="lang" data-t="nCartoon"></span><span class="kurz" data-t="tCartoon"></span></a>
-      <a href="#cartoon/cartoon" data-v="cartoon" data-sub="cartoon" class="nur-var"><span data-t="tCartoon"></span></a>
-      <a href="#cartoon/illustration" data-v="cartoon" data-sub="illustration" class="nur-var"><span data-t="tIllu"></span></a>
-      <a href="#ueber" data-v="ueber"><span class="lang" data-t="nUeber"></span><span class="kurz" data-t="tUeber"></span></a>
-      <a href="#kontakt" data-v="kontakt"><span class="lang" data-t="nKontakt"></span><span class="kurz" data-t="tKontakt"></span></a>
+      <a href="/es/cartoon" data-h="cartoon/cartoon" data-v="cartoon" data-sub="cartoon" class="nur-var"><span data-t="tCartoon"></span></a>
+      <a href="/es/ilustracion" data-h="cartoon/illustration" data-v="cartoon" data-sub="illustration" class="nur-var"><span data-t="tIllu"></span></a>
+      <a href="/es/sobre-mi" data-h="ueber" data-v="ueber"><span class="lang" data-t="nUeber"></span><span class="kurz" data-t="tUeber"></span></a>
+      <a href="/es/contacto" data-h="kontakt" data-v="kontakt"><span class="lang" data-t="nKontakt"></span><span class="kurz" data-t="tKontakt"></span></a>
     </nav>
     <div class="langs" role="group" aria-label="Sprache / Idioma / Language">
       <button type="button" data-l="de">DE</button><button type="button" data-l="es">ES</button><button type="button" data-l="en">EN</button>
@@ -718,6 +718,7 @@ function setLang(l){
   $("mailBtn").href="mailto:"+CFG.email;$("mailBtn").innerHTML=MAIL+esc(CFG.email);
   $("contactLines").innerHTML=igHtml;
   renderGallery();
+  if(typeof linksEcht==="function")try{linksEcht()}catch(e){}   // Menü-Adressen in der neuen Sprache
 }
 
 const views=[...document.querySelectorAll(".view")],links=[...document.querySelectorAll("nav a")];
@@ -784,6 +785,27 @@ function pfadSync(id){
   letzteId=id;
   document.title=TUER&&titel?titel:L[lang].pageTitle;
 }
+/* Für Suchmaschinen: interne Links zeigen auf die echten Adressen (/kunst, /es/bellas-artes, /breva …) statt auf #kunst –
+   Google folgt nur solchen. Ein normaler Klick bleibt wie bisher auf der Seite; Strg/⌘-Klick öffnet die Adresse in einem neuen Tab. */
+function echteAdresse(h){
+  const p=h.split("/"),v=sprachVorsatz(lang);
+  if(h==="home")return v+"/";
+  if(p[0]==="cartoon"&&p[2]){let n=p[2];try{n=decodeURIComponent(n)}catch(e){}return kurzname(n)?v+"/"+kurzname(n):null}
+  const k=Object.keys(TUEREN).find(k=>TUEREN[k][0]===h);
+  return k?v+"/"+slugIn(lang,k):null;
+}
+function linksEcht(){
+  document.querySelectorAll('a[data-h],a[href^="#"]').forEach(a=>{
+    const h=a.dataset.h||a.getAttribute("href").slice(1),z=h&&echteAdresse(h);if(!z)return;
+    a.dataset.h=h;if(a.getAttribute("href")!==z)a.setAttribute("href",z)});
+}
+document.addEventListener("click",e=>{
+  const a=e.target.closest("a[data-h]");if(!a||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();const h="#"+a.dataset.h;
+  if(location.hash===h){tuerPruefen();go(tuerH())}else location.hash=h;   // derselbe Weg wie ein Klick auf #…
+});
+let linksPlan=false;   // neu gezeichnete Bereiche (Reihen, Brotkrumen …) ebenfalls umstellen
+new MutationObserver(()=>{if(!linksPlan){linksPlan=true;requestAnimationFrame(()=>{linksPlan=false;linksEcht()})}}).observe(document.body,{childList:true,subtree:true});
 window.addEventListener("hashchange",()=>{tuerPruefen();go(tuerH())});
 window.addEventListener("popstate",()=>{if(!location.hash){tuerPruefen();go(tuerH())}});   // zwischen Adressen ohne # (z. B. /kunst → /breva)
 const tt=$("toTop");
