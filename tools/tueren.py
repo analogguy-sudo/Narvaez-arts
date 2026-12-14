@@ -10,10 +10,14 @@ dazu es/index.html und en/index.html als Startseiten. window.TUER.h in der Kopie
 soll; die Sprache erkennt die Seite an der Adresse (/es/, /en/). Jede Seite verweist auf ihre Fassungen in den
 anderen Sprachen (hreflang), und sitemap.xml wird mit allen drei Sprachen neu geschrieben.
 
+Damit Suchmaschinen den Inhalt auch ohne JavaScript sehen, steht in jeder Tür schon der Inhalt ihres Bereichs:
+Überschriften und Menü in der Sprache der Seite, die Werke (Bild, Titel, Angaben) bzw. der Text „Über mich“.
+Beim Öffnen ersetzt das JavaScript diesen Inhalt wie bisher durch die lebendige Fassung aus Supabase.
+
 Läuft automatisch über .github/workflows/tueren.yml (täglich und nach jeder Änderung an index.html);
 von Hand: python3 tools/tueren.py
 """
-import html, json, os, re, sys, unicodedata, urllib.request
+import html, json, os, re, subprocess, sys, unicodedata, urllib.request
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SEITE = "https://narvaez-arts.com"
@@ -120,6 +124,81 @@ def galerie_daten(werke, sprache, titel, url, rechte_url):
             "author": KUENSTLERIN, "image": objekte}
 
 
+def texte_laden(vorlage):
+    """Die Texte aller Sprachen (const L={…} in index.html) über node lesen; ohne node bleibt die Tür ohne Vorab-Texte."""
+    m = re.search(r"\nconst L=(\{.*?\n\});", vorlage, re.S)
+    if not m:
+        print("Hinweis: Texte (const L) nicht gefunden – Türen ohne Vorab-Texte")
+        return None
+    js = "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>process.stdout.write(JSON.stringify(eval('('+d+')'))))"
+    try:
+        return json.loads(subprocess.run(["node", "-e", js], input=m.group(1), capture_output=True, text=True, timeout=60, check=True).stdout)
+    except Exception as e:
+        print(f"Hinweis: Texte konnten nicht gelesen werden ({e}) – Türen ohne Vorab-Texte")
+        return None
+
+
+MED = {"aquarell": "mAq", "acryl": "mAc", "collage": "mCo", "enkaustik": "mEn"}   # wie MED in index.html
+AUSWAHL = 4   # wie AUSWAHL in index.html: so viele Werke je Reihe auf der Bereichsseite
+
+
+def kachel(w, l):
+    """Ein Werk wie card() in index.html, nur ohne Knopf – für Suchmaschinen und bis das JavaScript übernimmt."""
+    e = lambda x: html.escape(str(x), quote=True)
+    ti = w.get(f"title_{l}") or w.get("title_de") or ""
+    angaben = " · ".join(str(x) for x in (w.get(f"technique_{l}") or w.get("technique_de"), w.get("size"), w.get("year")) if x)
+    bild = f'<img src="{e(bild_url(w["image_path"], 900))}" alt="{e(ti)}" loading="lazy" decoding="async">' if w.get("image_path") else ""
+    return f'<article class="tile in"><span class="zoom">{bild}</span><h3>{e(ti)}</h3>' + (f'<p class="meta">{e(angaben)}</p>' if angaben else "") + "</article>"
+
+
+def fuellen(s, ziel, l, werke, T):
+    """Inhalt des Bereichs schon ins HTML schreiben (der Bereich ist sichtbar, die Startansicht nicht)."""
+    e = lambda x: html.escape(str(x), quote=True)
+    t = (T or {}).get(l) or {}
+    teile = ziel.split("/")
+    bereich = teile[0] or "home"
+    if bereich != "home":
+        s = setze(s, r'<section class="view" id="home">', '<section class="view" id="home" hidden>')
+        s = setze(s, rf'<section class="view" id="{bereich}" hidden>', f'<section class="view" id="{bereich}">')
+    typ_von = lambda w: w.get("cartoon_type") if w.get("cartoon_type") in ("cartoon", "illustration") else "cartoon"
+    if not any(w.get("category") == "cartoon" and typ_von(w) == "illustration" for w in werke):   # wie load() in index.html
+        s = re.sub(r'(<a href="[^"]*" data-h="cartoon/illustration")', r'\1 hidden', s, count=1)
+    if bereich == "kunst":
+        liste = [w for w in werke if (w.get("category") or "kunst") == "kunst"]
+        if liste and any(MED.get(w.get("medium")) for w in liste):
+            inhalt = ""
+            for m in list(MED) + [""]:
+                g = [w for w in liste if (w.get("medium") if MED.get(w.get("medium")) else "") == m]
+                if g:
+                    inhalt += f'<h2 class="sub"><span class="acc">{e(t.get(MED[m] if m else "mMore", ""))}</span></h2><div class="tiles grp">{"".join(kachel(w, l) for w in g)}</div>'
+        else:
+            inhalt = "".join(kachel(w, l) for w in liste)
+        s = setze(s, r'<div class="tiles" id="gKunst"></div>', f'<div class="tiles" id="gKunst">{inhalt}</div>')
+    elif bereich == "cartoon" and len(teile) > 1:
+        typ, reihe = teile[1], (teile[2] if len(teile) > 2 else None)
+        im_typ = [w for w in werke if w.get("category") == "cartoon" and typ_von(w) == typ]
+        if reihe:
+            gruppen = [(reihe, [w for w in im_typ if w.get("series") == reihe], None)]
+        else:
+            reihen = sorted({w["series"] for w in im_typ if w.get("series")}, key=str.lower)
+            gruppen = [(n, [w for w in im_typ if w.get("series") == n], AUSWAHL) for n in reihen]
+            einzeln = [w for w in im_typ if not w.get("series")]
+            if einzeln:
+                gruppen.append((t.get("tEinzel", "") if reihen else "", einzeln, None))
+        inhalt = "".join((f'<h2 class="kapitel"><span>{e(n)}</span></h2>' if n else "") + "".join(kachel(w, l) for w in g[:k]) for n, g, k in gruppen)
+        if not im_typ:
+            inhalt = f'<p class="note ruhig">{e(t.get("tSoon", ""))}</p>'
+        s = setze(s, r'<div class="tiles" id="gCartoon"></div>', f'<div class="tiles" id="gCartoon">{inhalt}</div>')
+        if t.get(f"ct{typ[0].upper()}"):
+            s = setze(s, r'<h1 data-t="hCartoon"></h1>', f'<h1 data-t="hCartoon">{e(t["ct" + typ[0].upper()])}</h1>')
+    elif bereich == "ueber" and t.get("about"):
+        s = setze(s, r'<div class="text" id="aboutText"></div>', '<div class="text" id="aboutText">' + "".join(f"<p>{e(p)}</p>" for p in t["about"]) + "</div>")
+    if t:   # Überschriften, Menü und kurze Texte (leere Elemente mit data-t) in der Sprache der Seite
+        s = re.sub(r'(<(\w+)\b[^>]*\bdata-t="(\w+)"[^>]*>)(</\2>)',
+                   lambda m: m.group(1) + e(t[m.group(3)]) + m.group(4) if isinstance(t.get(m.group(3)), str) else m.group(0), s)
+    return s
+
+
 def seite(vorlage, pfad, sprache, titel, beschreibung, ziel, fassungen, bild=None, galerie=None):
     """Eine Tür: pfad = Datei ohne .html (z. B. 'es/bellas-artes'), fassungen = {Sprache: pfad} für hreflang."""
     a = lambda x: html.escape(x, quote=True)
@@ -160,7 +239,8 @@ def seite(vorlage, pfad, sprache, titel, beschreibung, ziel, fassungen, bild=Non
 
 def main():
     vorlage = open(os.path.join(WURZEL, "index.html"), encoding="utf-8").read()
-    werke = holen("artworks?select=category,cartoon_type,series,image_path,title_de,title_es,title_en,technique_de,technique_es,technique_en,size,year"
+    T = texte_laden(vorlage)
+    werke = holen("artworks?select=category,cartoon_type,series,medium,image_path,title_de,title_es,title_en,technique_de,technique_es,technique_en,size,year"
                   "&published=eq.true&order=sort.asc,created_at.desc")
     typ_von = lambda w: w.get("cartoon_type") if w.get("cartoon_type") in ("cartoon", "illustration") else "cartoon"
     WERKE_ZU = {   # welche Werke auf welcher Tür als Bildergalerie gemeldet werden
@@ -210,7 +290,7 @@ def main():
                 continue   # die deutsche Startseite ist die Vorlage selbst
             gal = galerie_daten(auswahl, l, titel, url_von(pfad), rechte[l]) if auswahl else None
             with open(os.path.join(WURZEL, pfad + ".html"), "w", encoding="utf-8") as f:
-                f.write(seite(vorlage, pfad, l, titel, text, ziel, fassungen, bild, gal))
+                f.write(fuellen(seite(vorlage, pfad, l, titel, text, ziel, fassungen, bild, gal), ziel, l, werke, T))
             neu.append(pfad)
 
     # Türen, die es nicht mehr gibt, entfernen (nur solche, die dieses Skript selbst angelegt hat)
